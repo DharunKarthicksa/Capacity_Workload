@@ -24,7 +24,6 @@ export const navIcons: Record<ScreenKey, ReactElement> = {
   respond: <Icon><path d="M12 3l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V6l7-3z" /><path d="M9 12l2 2 4-4" /></Icon>,
   chargeback: <Icon><path d="M6 3h12a1 1 0 0 1 1 1v17l-3.2-2-2.4 2-2.4-2-2.4 2L4 21V4a1 1 0 0 1 1-1z" /><path d="M9 8h6M9 12h4" /></Icon>,
   "model-health": <Icon><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></Icon>,
-  rebalance: <Icon><path d="M4 8h13l-3-3M20 16H7l3 3" /></Icon>,
   "alerts-settings": <Icon><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 20a2 2 0 0 0 4 0" /></Icon>,
 };
 

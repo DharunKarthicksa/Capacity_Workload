@@ -459,8 +459,8 @@ function Main(): ReactElement {
             <span style={{ fontSize: "13px", color: "var(--ci-muted)" }}>
               {"Supply chain to cap-target-b lowers this capacity's daily peak from 104% to 81%."}
             </span>
-            <a href={"#/rebalance"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-surface)", color: "var(--ci-text)", border: "1px solid var(--ci-border)" }}>
-              {"Review proposal"}
+            <a href={"#/respond"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-surface)", color: "var(--ci-text)", border: "1px solid var(--ci-border)" }}>
+              {"Open in Respond"}
             </a>
           </div>
         </div>

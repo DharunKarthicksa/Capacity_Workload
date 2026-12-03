@@ -18,7 +18,6 @@ const NAV: { key: ScreenKey; label: string; short: string }[] = [
   { key: "respond", label: "Respond", short: "Respond" },
   { key: "chargeback", label: "Chargeback", short: "Chargeback" },
   { key: "model-health", label: "Model health", short: "Models" },
-  { key: "rebalance", label: "Rebalance", short: "Rebalance" },
   { key: "alerts-settings", label: "Alerts & settings", short: "Alerts" },
 ];
 

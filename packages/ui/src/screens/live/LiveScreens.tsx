@@ -798,11 +798,5 @@ export function LiveScreen({ screen, ...p }: LiveProps & { screen: ScreenKey }):
     case "alerts-settings": return <AlertsSettings {...p} />;
     case "respond": return <Respond {...p} />;
     case "chargeback": return <Chargeback {...p} />;
-    case "rebalance": return (
-      <>
-        <Title title="Rebalance" sub="Moves that even out load across capacities in the same region · proposals only, a person approves" />
-        <NoData>Proposals need per-workspace CU and a second capacity in the same region. Neither exists yet, and this build never moves a workspace. Switch to Sample data in the header to see the design.</NoData>
-      </>
-    );
   }
 }

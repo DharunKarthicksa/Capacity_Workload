@@ -79,8 +79,8 @@ function Main(): ReactElement {
             {"cap-target-a peaks at 104% while cap-target-b, in the same region, never passed 52% this week. One move closes most of the gap."}
           </span>
         </div>
-        <a href={"#/rebalance"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-teal)", color: "var(--ci-on-brand)", border: "1px solid var(--ci-teal)" }}>
-          {"Open proposal"}
+        <a href={"#/respond"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-teal)", color: "var(--ci-on-brand)", border: "1px solid var(--ci-teal)" }}>
+          {"Open in Respond"}
         </a>
       </section>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px" }}>

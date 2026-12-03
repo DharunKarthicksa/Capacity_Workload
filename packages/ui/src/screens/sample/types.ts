@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 
 export type ScreenKey =
   | "all-capacities" | "overview" | "anomalies" | "throttling"
-  | "respond" | "chargeback" | "model-health" | "rebalance" | "alerts-settings";
+  | "respond" | "chargeback" | "model-health" | "alerts-settings";
 
 /** The sample data-agent conversation shown for a screen in Sample mode. */
 export interface SampleAgent {

@@ -359,8 +359,8 @@ function Main(): ReactElement {
                       {"Lowers this capacity's daily peak; see the proposal."}
                     </span>
                   </div>
-                  <a href={"#/rebalance"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-surface)", color: "var(--ci-text)", border: "1px solid var(--ci-border)" }}>
-                    {"Open proposal"}
+                  <a href={"#/respond"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "36px", padding: "0 14px", borderRadius: "6px", font: "inherit", fontSize: "13px", fontWeight: "600", cursor: "pointer", textDecoration: "none", background: "var(--ci-surface)", color: "var(--ci-text)", border: "1px solid var(--ci-border)" }}>
+                    {"Open in Respond"}
                   </a>
                 </li>
               </ol>

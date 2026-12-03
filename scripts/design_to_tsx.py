@@ -23,7 +23,6 @@ SCREENS = [
     ("anomalies", "Anomalies", "Investigate"),
     ("throttling", "Throttling", "Headroom"),
     ("model-health", "ModelHealth", "ModelHealth"),
-    ("rebalance", "Rebalance", "Rebalance"),
     ("alerts-settings", "AlertsSettings", "Alerts"),
 ]
 LINKS = {link: key for key, _, link in SCREENS}
