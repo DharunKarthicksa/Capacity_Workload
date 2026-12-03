@@ -15,7 +15,7 @@ const NAV: { key: ScreenKey; label: string; short: string }[] = [
   { key: "overview", label: "Overview", short: "Overview" },
   { key: "anomalies", label: "Anomalies & root cause", short: "Anomalies" },
   { key: "throttling", label: "Throttling & headroom", short: "Throttling" },
-  { key: "workspaces", label: "Workspaces & items", short: "Workspaces" },
+  { key: "respond", label: "Respond", short: "Respond" },
   { key: "chargeback", label: "Chargeback", short: "Chargeback" },
   { key: "model-health", label: "Model health", short: "Models" },
   { key: "rebalance", label: "Rebalance", short: "Rebalance" },

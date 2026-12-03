@@ -404,9 +404,6 @@ function Main(): ReactElement {
               </span>
             </li>
           </ul>
-          <a href={"#/workspaces"} style={{ fontSize: "13px" }}>
-            {"Open workspaces and items"}
-          </a>
         </section>
       </div>
       <section style={{ background: "var(--ci-surface)", border: "1px solid var(--ci-border)", borderRadius: "8px", padding: "16px 20px", display: "flex", flexDirection: "column", gap: "12px", minWidth: "0", boxSizing: "border-box" }}>

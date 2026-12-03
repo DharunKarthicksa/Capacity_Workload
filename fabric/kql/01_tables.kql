@@ -94,5 +94,7 @@
     Rule: string,
     Category: string,
     Severity: string,
-    Description: string
+    Description: string,
+    Owner: string,
+    WorkspaceAdmins: string
 )

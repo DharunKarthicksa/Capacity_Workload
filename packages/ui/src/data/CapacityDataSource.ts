@@ -84,6 +84,10 @@ export interface BpaFinding {
   workspaceName?: string;
   /** Object and rule description, as written by the scan. */
   description?: string;
+  /** Dataset owner UPN ("Configured By"). Absent on scans taken before owner capture, or when unknown. */
+  owner?: string;
+  /** Semicolon-separated UPNs of the workspace's admins, for notifying when there is no model owner. */
+  workspaceAdmins?: string;
 }
 
 export interface CapacityDataSource {
