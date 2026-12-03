@@ -3,11 +3,10 @@ import { allCapacities } from "./AllCapacities";
 import { overview } from "./Overview";
 import { anomalies } from "./Anomalies";
 import { throttling } from "./Throttling";
-import { workspaces } from "./Workspaces";
 import { modelHealth } from "./ModelHealth";
 import { rebalance } from "./Rebalance";
 import { alertsSettings } from "./AlertsSettings";
 import type { SampleScreen } from "./types";
 
 /** Sample screens in navigation order. */
-export const sampleScreens: SampleScreen[] = [allCapacities, overview, anomalies, throttling, workspaces, modelHealth, rebalance, alertsSettings];
+export const sampleScreens: SampleScreen[] = [allCapacities, overview, anomalies, throttling, modelHealth, rebalance, alertsSettings];

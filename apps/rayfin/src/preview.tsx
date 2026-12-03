@@ -39,6 +39,9 @@ const synthetic: CapacityDataSource = {
       modelId: `m${n % 3}`, modelName: `Preview model ${n % 3}`, workspaceId: "w1", workspaceName: "Preview workspace",
       rule: `${category} rule ${n % 2}`, category, severity: (n === 0 && i === 0 ? "Error" : n % 2 ? "Warning" : "Info") as "Error" | "Warning" | "Info",
       scannedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      // Demo contacts: model 2 has neither owner nor admins, to show Notify's disabled fallback.
+      owner: n % 3 === 2 ? "" : `owner${n % 3}@example.com`,
+      workspaceAdmins: n % 3 === 2 ? "" : "admin.a@example.com;admin.b@example.com",
     }))),
 };
 

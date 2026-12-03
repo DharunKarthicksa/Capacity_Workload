@@ -166,7 +166,8 @@ export function createDaxDataSource(run: DaxExecutor): CapacityDataSource {
          RETURN SELECTCOLUMNS(FILTER(BpaFindings, BpaFindings[ScannedAt] = latest),
            "ScannedAt", BpaFindings[ScannedAt], "WorkspaceId", BpaFindings[WorkspaceId], "ModelId", BpaFindings[ModelId],
            "Rule", BpaFindings[Rule], "Category", BpaFindings[Category], "Severity", BpaFindings[Severity],
-           "ModelName", BpaFindings[ModelName], "WorkspaceName", BpaFindings[WorkspaceName], "Description", BpaFindings[Description])`,
+           "ModelName", BpaFindings[ModelName], "WorkspaceName", BpaFindings[WorkspaceName], "Description", BpaFindings[Description],
+           "Owner", BpaFindings[Owner], "WorkspaceAdmins", BpaFindings[WorkspaceAdmins])`,
       );
       return rows.map((r) => ({
         modelId: String(r.ModelId), workspaceId: String(r.WorkspaceId), rule: String(r.Rule), category: String(r.Category),
@@ -175,6 +176,8 @@ export function createDaxDataSource(run: DaxExecutor): CapacityDataSource {
         modelName: r.ModelName ? String(r.ModelName) : undefined,
         workspaceName: r.WorkspaceName ? String(r.WorkspaceName) : undefined,
         description: r.Description ? String(r.Description) : undefined,
+        owner: r.Owner ? String(r.Owner) : undefined,
+        workspaceAdmins: r.WorkspaceAdmins ? String(r.WorkspaceAdmins) : undefined,
       }));
     },
   };

@@ -5,6 +5,8 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 import type { BpaFinding, CapacityDataSource, CapacityRef, LiveSummary, SeriesPoint } from "../../data/CapacityDataSource";
 import { ANOMALY_THRESHOLD, HOURLY_ABOVE_MS } from "../../data/dax";
+import { CU_HOUR_USD, capacityCost, downloadCsv, hoursElapsedThisMonth, usd, usdFull } from "../../data/cost";
+import { copyText } from "../../data/clipboard";
 import { usePolling } from "../../hooks/usePolling";
 import { Legend, LineChart, pointTime } from "../../components/LineChart";
 import type { ScreenKey } from "../sample/types";
@@ -187,6 +189,8 @@ function Overview(p: LiveProps): ReactElement {
   const open = pts.filter((x) => (x.anomalyScore ?? 0) > ANOMALY_THRESHOLD).length;
   const win = s?.interactiveDelayThresholdPercent ?? 0;
   const tone = riskTone(win);
+  const cap = p.capacities.find((c) => c.capacityId === p.capacityId);
+  const cost = cap ? capacityCost(cap.sku) : undefined;
 
   return (
     <>
@@ -215,6 +219,7 @@ function Overview(p: LiveProps): ReactElement {
         <Kpi icon="split" label="Interactive / background" value={s ? `${pct(s.interactivePercent)} · ${pct(s.backgroundPercent)}` : "-"} sub="Share of capacity now" />
         <Kpi icon="alert" label="Open anomalies" value={String(open)} sub={`Score above ${ANOMALY_THRESHOLD}, ${p.rangeLabel.toLowerCase()}`} tone={open > 0 ? "danger" : undefined}
           href="#/anomalies" go="Open anomalies" />
+        {cost ? <Kpi icon="clock" label="Est. cost this month" value={usd(cost.mtdUsd)} sub={`${cap!.sku} at list rate · projected ${usd(cost.projectedMonthUsd)}`} href="#/chargeback" go="Open chargeback" /> : null}
       </div>
       <Card title={`CU utilization, ${p.rangeLabel.toLowerCase()}`}
         sub={hourly ? "CU as a share of the capacity, hourly average" : "CU as a share of the capacity, per 30-second timepoint"}>
@@ -361,19 +366,43 @@ function Throttling(p: LiveProps): ReactElement {
   );
 }
 
-interface ModelRow { id: string; name: string; workspace: string; errors: number; warnings: number; infos: number; topRule: string }
+interface ModelRow { id: string; name: string; workspace: string; errors: number; warnings: number; infos: number; topRule: string; owner?: string; workspaceAdmins?: string }
+
+/** The selected model's findings as plain text, for the clipboard or an email draft. */
+function modelFixText(name: string, workspace: string, findings: BpaFinding[]): string {
+  const header = `${name} — Best Practice Analyzer fixes (${workspace})`;
+  const lines = findings.map((f) => `- [${f.severity}] ${f.rule}${f.description ? `\n    ${f.description}` : ""}`);
+  return [header, "", ...lines].join("\n");
+}
+
+/**
+ * A mailto for the model's fixes: the owner on To, workspace admins on Cc. Falls back to the first
+ * admin on To when there is no owner, and returns undefined when there is nobody to notify.
+ */
+function notifyMailto(model: ModelRow, findings: BpaFinding[]): string | undefined {
+  const admins = (model.workspaceAdmins ?? "").split(";").map((s) => s.trim()).filter(Boolean);
+  const owner = model.owner?.trim();
+  const to = owner || admins[0];
+  if (!to) return undefined;
+  const cc = (owner ? admins : admins.slice(1)).filter((a) => a !== to);
+  const query = [`subject=${encodeURIComponent(`Model fixes to review: ${model.name}`)}`,
+    `body=${encodeURIComponent(modelFixText(model.name, model.workspace, findings))}`];
+  if (cc.length) query.unshift(`cc=${encodeURIComponent(cc.join(","))}`);
+  return `mailto:${encodeURIComponent(to)}?${query.join("&")}`;
+}
 
 function ModelHealth(p: LiveProps): ReactElement {
   const bpa = usePolling<BpaFinding[]>(() => p.source.getBpaFindings(), [p.source], 10 * 60_000);
   const [category, setCategory] = useState<string>();
   const [openModel, setOpenModel] = useState<string>();
+  const [copied, setCopied] = useState(false);
   const rows = bpa.data ?? [];
   const byModel = new Map<string, ModelRow & { rules: Map<string, number> }>();
   const byCat = new Map<string, number>();
   for (const f of rows) {
     let m = byModel.get(f.modelId);
     if (!m) {
-      m = { id: f.modelId, name: f.modelName ?? f.modelId, workspace: f.workspaceName ?? f.workspaceId, errors: 0, warnings: 0, infos: 0, topRule: "", rules: new Map() };
+      m = { id: f.modelId, name: f.modelName ?? f.modelId, workspace: f.workspaceName ?? f.workspaceId, errors: 0, warnings: 0, infos: 0, topRule: "", owner: f.owner, workspaceAdmins: f.workspaceAdmins, rules: new Map() };
       byModel.set(f.modelId, m);
     }
     if (f.severity === "Error") m.errors++; else if (f.severity === "Warning") m.warnings++; else m.infos++;
@@ -434,7 +463,7 @@ function ModelHealth(p: LiveProps): ReactElement {
         </div>
       </Card>
       {picked ? (
-        <Card title={`${picked.name} · what to change`} sub={`${detail.length} findings${category ? ` in ${category}` : ""} · ${picked.workspace}`}>
+        <Card title={`${picked.name} · what to change`} sub={`${detail.length} findings${category ? ` in ${category}` : ""} · ${picked.workspace}${picked.owner ? ` · Owner ${picked.owner}` : ""}`}>
           <div style={{ display: "flex", gap: 16 }}>
             {p.onAsk ? (
               <button type="button" className="ci-linkbtn"
@@ -442,6 +471,27 @@ function ModelHealth(p: LiveProps): ReactElement {
                 Ask the agent what to fix first ›
               </button>
             ) : null}
+            <button type="button" className="ci-linkbtn"
+              onClick={() => {
+                copyText(modelFixText(picked.name, picked.workspace, detail));
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1200);
+              }}>
+              {copied ? "Copied ✓" : "Copy fix list"}
+            </button>
+            {(() => {
+              const href = notifyMailto(picked, detail);
+              return (
+                <button type="button" className="ci-linkbtn" disabled={!href}
+                  title={href
+                    ? "Drafts an email to the model owner, cc the workspace admins."
+                    : "No model owner or workspace admin on record yet (needs a scan that captured owners)."}
+                  style={href ? undefined : { opacity: 0.5, cursor: "not-allowed" }}
+                  onClick={() => { if (href) window.location.href = href; }}>
+                  Notify model owner
+                </button>
+              );
+            })()}
             <button type="button" className="ci-linkbtn" onClick={() => setOpenModel(undefined)}>Close</button>
           </div>
           <div className="ci-table-wrap">
@@ -505,8 +555,237 @@ function AlertsSettings(p: LiveProps): ReactElement {
   );
 }
 
-function OpsOnly({ title, sub }: { title: string; sub: string }): ReactElement {
-  return <><Title title={title} sub={sub} /><NoData>{NEEDS_OPS}</NoData></>;
+function readBudget(capacityId: string | undefined): number | undefined {
+  if (!capacityId) return undefined;
+  try {
+    const n = Number(window.localStorage.getItem(`ci-budget-${capacityId}`));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  } catch { return undefined; }
+}
+
+/** Per-capacity monthly budget with 80% / 100% warnings. Saved in the viewer's browser until a shared data layer is chosen. */
+function BudgetCard({ capacityId, mtdUsd, projectedUsd }: { capacityId: string | undefined; mtdUsd: number; projectedUsd: number }): ReactElement {
+  const [budget, setBudget] = useState<number | undefined>(() => readBudget(capacityId));
+  const [draft, setDraft] = useState(budget ? String(budget) : "");
+  const clear = () => {
+    setBudget(undefined);
+    try { if (capacityId) window.localStorage.removeItem(`ci-budget-${capacityId}`); } catch { /* nothing to clear */ }
+  };
+  const save = () => {
+    const n = Number(draft);
+    if (Number.isFinite(n) && n > 0) {
+      setBudget(n);
+      try { window.localStorage.setItem(`ci-budget-${capacityId}`, String(n)); } catch { /* kept for this visit only */ }
+    } else { clear(); }
+  };
+  const used = budget ? (mtdUsd / budget) * 100 : undefined;
+  const proj = budget ? (projectedUsd / budget) * 100 : undefined;
+  const tone: Tone | undefined = used === undefined ? undefined : used >= 100 ? "danger" : used >= 80 ? "warn" : "ok";
+  const barColor = tone === "danger" ? "var(--ci-danger)" : tone === "warn" ? "var(--ci-warn)" : "var(--ci-success)";
+  return (
+    <Card title="Monthly budget" sub="Warns at 80% and 100%. Saved in this browser until a shared data layer is chosen.">
+      <div className="ci-row" style={{ alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <label htmlFor="ci-budget-input" style={{ fontSize: 13 }}>Monthly budget (USD)</label>
+        <input id="ci-budget-input" className="ci-select" inputMode="decimal" style={{ maxWidth: 160 }} value={draft}
+          placeholder="e.g. 9000" onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ""))}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        <button type="button" className="ci-btn" onClick={save}>Save</button>
+        {budget ? <button type="button" className="ci-linkbtn" onClick={() => { setDraft(""); clear(); }}>Clear</button> : null}
+      </div>
+      {budget && used !== undefined && proj !== undefined ? (
+        <>
+          <div className="ci-row" style={{ marginTop: 8 }}><span>{usdFull(mtdUsd)} of {usdFull(budget)} used</span><strong>{used.toFixed(0)}%</strong></div>
+          <div className="ci-track"><i style={{ width: `${Math.min(100, used)}%`, background: barColor }} /></div>
+          <span className={`ci-pill ${tone}`} style={{ alignSelf: "flex-start", marginTop: 8 }}>
+            {used >= 100 ? "Over budget" : used >= 80 ? "Near budget" : "On track"} · projected {proj.toFixed(0)}% of budget
+          </span>
+        </>
+      ) : <span className="ci-kpi-sub">Set a monthly budget to track spend against it.</span>}
+    </Card>
+  );
+}
+
+function Chargeback(p: LiveProps): ReactElement {
+  const cap = p.capacities.find((c) => c.capacityId === p.capacityId);
+  const cost = cap ? capacityCost(cap.sku) : undefined;
+  const hrs = Math.round(hoursElapsedThisMonth());
+  const exportSummary = () => {
+    if (!cap || !cost) return;
+    downloadCsv(`chargeback-${shortName(cap.displayName)}-${new Date().toISOString().slice(0, 10)}.csv`, [
+      ["Capacity", "SKU", "Region", "Rate USD/hour", "Hours this month", "Cost to date USD", "Projected month USD"],
+      [cap.displayName, cap.sku, cap.region, cost.hourlyUsd.toFixed(2), hrs, cost.mtdUsd.toFixed(2), cost.projectedMonthUsd.toFixed(2)],
+    ]);
+  };
+  return (
+    <>
+      <Title title="Chargeback" sub={`What ${capName(p.capacities, p.capacityId)} costs, and how to split it by team`} />
+      {!p.capacityId ? <NoData>Select a capacity to estimate its cost.</NoData> : !cost ? (
+        <NoData>The SKU for this capacity ({cap?.sku || "unknown"}) is not in the price table, so its cost cannot be estimated. Add it to data/cost.ts.</NoData>
+      ) : (
+        <>
+          <div className="ci-grid">
+            <Kpi icon="pulse" label="Est. cost this month" value={usd(cost.mtdUsd)} sub={`${cap!.sku} · ${hrs} h at $${CU_HOUR_USD}/CU-hour list`} />
+            <Kpi icon="gauge" label="Projected this month" value={usd(cost.projectedMonthUsd)} sub="Whole month at this SKU" />
+            <Kpi icon="clock" label="Daily rate" value={usd(cost.hourlyUsd * 24)} sub={`${usd(cost.hourlyUsd)} per hour`} />
+          </div>
+          <BudgetCard key={p.capacityId} capacityId={p.capacityId} mtdUsd={cost.mtdUsd} projectedUsd={cost.projectedMonthUsd} />
+          <Card title="Cost by workspace and cost centre" sub="Share the bill across the teams that use the capacity">
+            <NoData>{NEEDS_OPS}</NoData>
+          </Card>
+          <Card title="How this is estimated">
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+              Fabric bills a capacity by its SKU, so cost follows the SKU, not usage. This uses the list
+              pay-as-you-go rate of ${CU_HOUR_USD} per CU-hour ({cap!.sku} = {usd(cost.hourlyUsd)}/hour) times the hours
+              elapsed this month. Reserved and regional pricing differ, and a paused capacity is not billed — treat it as an estimate.
+            </p>
+            <button type="button" className="ci-btn" style={{ alignSelf: "flex-start" }} onClick={exportSummary}>Export summary (CSV)</button>
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+// ---------- Respond (incident response playbook) ----------
+interface RespondDecision { at: string; action: string }
+
+function readDecisions(capacityId: string | undefined): RespondDecision[] {
+  if (!capacityId) return [];
+  try {
+    const arr = JSON.parse(window.localStorage.getItem(`ci-respond-${capacityId}`) ?? "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+/** The response ladder, least disruptive first. This build proposes and records only — it never runs
+ * a capacity action (rules 5 and 12). What-if effects are capacity-level estimates until operation
+ * events identify the culprit item. */
+const RESPOND_ACTIONS: { key: string; badge: string; tone: Tone; title: string; what: string;
+  approver: string; affected: string; mechanism: string; effect: string }[] = [
+  { key: "notify", badge: "Notify", tone: "ok", title: "Alert the capacity owner and the workload teams",
+    what: "Send a heads-up with the current risk, the hottest throttling window and the CU now.",
+    approver: "None — information only", affected: "Nobody; a message only",
+    mechanism: "Email / Teams draft", effect: "Information only" },
+  { key: "contain-stop", badge: "Contain", tone: "danger", title: "Stop the heaviest running queries",
+    what: "Cancel the sessions driving the spike. Those users see a cancelled visual and can retry.",
+    approver: "On-call capacity operator", affected: "Open sessions on the culprit item only",
+    mechanism: "XMLA DISCOVER_SESSIONS → Cancel SPID", effect: "Needs the culprit item (operation events)" },
+  { key: "contain-ask", badge: "Contain", tone: "warn", title: "Ask the workload owner to pause",
+    what: "Message the item owner to stop a heavy session or pause an expensive page.",
+    approver: "Workload owner", affected: "Users of that item only",
+    mechanism: "Message with a one-click acknowledgement", effect: "Needs the culprit item (operation events)" },
+  { key: "rebalance", badge: "Rebalance", tone: "warn", title: "Move a workspace to another capacity in the same region",
+    what: "Reassign a workspace to one with headroom. Same region, so no data moves.",
+    approver: "Capacity admins of both capacities", affected: "The moved workspace; reports keep working",
+    mechanism: "POST /v1/workspaces/{id}/assignToCapacity", effect: "Needs per-workspace CU and a second capacity" },
+  { key: "scale", badge: "Scale", tone: "warn", title: "Raise the SKU for the incident window",
+    what: "Temporarily double the capacity, then revert. Carryforward burns down faster.",
+    approver: "Capacity admin", affected: "None for users; temporary cost increase",
+    mechanism: "PATCH …/capacities/{name} { sku: F128 }", effect: "Removes throttling; costs more while raised" },
+  { key: "block", badge: "Contain", tone: "danger", title: "Block the workspace (last resort)",
+    what: "Surge-protect: the workspace rejects new work until unblocked, protecting every other workspace.",
+    approver: "Capacity admin", affected: "Everyone on the blocked workspace",
+    mechanism: "Capacity settings → Surge protection", effect: "Protects the rest of the capacity" },
+  { key: "prevent", badge: "Prevent", tone: "ok", title: "File a fix for the root cause",
+    what: "Open a tracked item for the owner — pre-compute the expensive query or add an aggregation.",
+    approver: "Workload owner", affected: "None; a follow-up",
+    mechanism: "GitHub issue linked to the incident", effect: "Prevents the next incident" },
+];
+
+function Respond(p: LiveProps): ReactElement {
+  const sum = usePolling<LiveSummary | undefined>(
+    () => (p.capacityId ? p.source.getLiveSummary(p.capacityId) : Promise.resolve(undefined)),
+    [p.capacityId, p.source], REFRESH_MS);
+  const [log, setLog] = useState<RespondDecision[]>(() => readDecisions(p.capacityId));
+  const s = sum.data;
+  const windows = s ? [
+    { label: "Interactive delay · 10 min", v: s.interactiveDelayThresholdPercent },
+    { label: "Interactive rejection · 60 min", v: s.interactiveRejectionThresholdPercent ?? 0 },
+    { label: "Background rejection · 24 h", v: s.backgroundRejectionThresholdPercent ?? 0 },
+  ] : [];
+  const peak = windows.reduce((m, w) => Math.max(m, w.v), 0);
+  const active = !!s && (s.throttling !== "None" || peak >= 80);
+  const tone: Tone = peak >= 80 ? "danger" : peak >= 50 ? "warn" : "ok";
+
+  const record = (action: string) => {
+    if (!p.capacityId) return;
+    const next = [{ at: new Date().toISOString(), action }, ...log].slice(0, 50);
+    setLog(next);
+    try { window.localStorage.setItem(`ci-respond-${p.capacityId}`, JSON.stringify(next)); } catch { /* kept for this visit only */ }
+  };
+  const draftNotify = () => {
+    const cap = capName(p.capacities, p.capacityId);
+    const body = [`Capacity ${cap} is at risk.`, "",
+      ...windows.map((w) => `- ${w.label}: ${pct(w.v)}`), `- CU now: ${pct(s?.cuPercent)}`, "",
+      "First response: stop or pause the heaviest workload; if the delay window stays above 100% for 10 minutes, consider a temporary scale.",
+      "This app proposes and records actions — it does not run them."].join("\n");
+    window.location.href = `mailto:?subject=${encodeURIComponent(`Capacity at risk: ${cap}`)}&body=${encodeURIComponent(body)}`;
+    record("Notify — drafted heads-up");
+  };
+
+  return (
+    <>
+      <Title title="Respond" sub="Turn a throttling incident into a graduated, approved response · this build proposes and records only, it never runs an action" />
+      <Err what="capacity status" error={sum.error} />
+      {!p.capacityId ? <NoData>Select a capacity to see its response plan.</NoData> : (
+        <>
+          <div className="ci-grid">
+            <Kpi icon="gauge" label="Incident status" value={active ? "At risk" : "No incident"} tone={tone}
+              sub={s ? `Throttling: ${s.throttling}` : sum.loading ? "Loading…" : "No data yet"} />
+            <Kpi icon="pulse" label="Peak throttling window" value={pct(peak)} tone={tone} sub="Highest of the three windows" />
+            <Kpi icon="clock" label="CU now" value={pct(s?.cuPercent)} sub={s ? `As of ${ago(s.asOf)}` : "—"} />
+          </div>
+          <Card title="Diagnosis" sub="What the monitor can tell from capacity-level signals">
+            {s ? (
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+                {active
+                  ? `${capName(p.capacities, p.capacityId)} is throttling (${s.throttling}). The hottest window is at ${pct(peak)} and CU is ${pct(s.cuPercent)}.`
+                  : `${capName(p.capacities, p.capacityId)} is healthy. The hottest window is ${pct(peak)}. This is the playbook for when an incident starts.`}
+              </p>
+            ) : <NoData>No capacity status yet.</NoData>}
+            <div style={{ marginTop: 10 }}>
+              <span className="ci-kpi-sub">Which item is driving it</span>
+              <NoData>{NEEDS_OPS}</NoData>
+            </div>
+          </Card>
+          <Card title="Response plan · least disruptive first" sub="Each step shows its approver, who it affects and the exact mechanism. Nothing runs — proposing records a decision you can act on by hand.">
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {RESPOND_ACTIONS.map((a) => (
+                <section key={a.key} className="ci-card" style={{ gap: 8 }}>
+                  <div className="ci-row" style={{ alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <span className={`ci-pill ${a.tone}`}>{a.badge}</span>
+                    <strong style={{ fontSize: 14 }}>{a.title}</strong>
+                    <span className="ci-pill" style={{ marginLeft: "auto" }}>Proposal only</span>
+                  </div>
+                  <span style={{ fontSize: 13 }}>{a.what}</span>
+                  <div className="ci-kpi-sub">Approver: {a.approver} · Affects: {a.affected}</div>
+                  <div className="ci-kpi-sub">Projected effect: {a.effect}</div>
+                  <code style={{ fontSize: 12, background: "var(--ci-neutral)", padding: "6px 8px", borderRadius: 6, overflowWrap: "anywhere" }}>{a.mechanism}</code>
+                  <div>
+                    {a.key === "notify"
+                      ? <button type="button" className="ci-btn" onClick={draftNotify}>Draft heads-up</button>
+                      : <button type="button" className="ci-linkbtn" onClick={() => record(`${a.badge} — ${a.title}`)}>Propose &amp; record ›</button>}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </Card>
+          <Card title="Decision log" sub="Proposals recorded for this capacity. Saved in this browser until a shared audit store is chosen.">
+            {log.length === 0 ? <NoData>No decisions recorded yet.</NoData> : (
+              <div className="ci-table-wrap">
+                <table className="ci-table">
+                  <thead><tr><th>When</th><th>Decision</th></tr></thead>
+                  <tbody>
+                    {log.map((d, i) => (<tr key={i}><td>{new Date(d.at).toLocaleString()}</td><td>{d.action}</td></tr>))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+    </>
+  );
 }
 
 export function LiveScreen({ screen, ...p }: LiveProps & { screen: ScreenKey }): ReactElement {
@@ -517,7 +796,8 @@ export function LiveScreen({ screen, ...p }: LiveProps & { screen: ScreenKey }):
     case "throttling": return <Throttling {...p} />;
     case "model-health": return <ModelHealth {...p} />;
     case "alerts-settings": return <AlertsSettings {...p} />;
-    case "workspaces": return <OpsOnly title="Workspaces & items" sub="Who uses the capacity, what they run, and what changed" />;
+    case "respond": return <Respond {...p} />;
+    case "chargeback": return <Chargeback {...p} />;
     case "rebalance": return (
       <>
         <Title title="Rebalance" sub="Moves that even out load across capacities in the same region · proposals only, a person approves" />

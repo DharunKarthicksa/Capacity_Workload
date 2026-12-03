@@ -47,6 +47,16 @@ table BpaFindings
 		sourceColumn: Description
 		summarizeBy: none
 
+	column Owner
+		dataType: string
+		sourceColumn: Owner
+		summarizeBy: none
+
+	column WorkspaceAdmins
+		dataType: string
+		sourceColumn: WorkspaceAdmins
+		summarizeBy: none
+
 	partition BpaFindings = m
 		mode: directQuery
 		source =
