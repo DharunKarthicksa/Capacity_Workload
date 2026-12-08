@@ -27,8 +27,14 @@ export const navIcons: Record<ScreenKey, ReactElement> = {
   "alerts-settings": <Icon><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 20a2 2 0 0 0 4 0" /></Icon>,
 };
 
-/** Product mark: load bars under a capacity limit line. */
-export const LogoIcon = (): ReactElement => <Icon size={20}><path d="M3 6h18" strokeDasharray="2.5 3" /><path d="M6 20v-7M11 20V10M16 20v-5M21 20v-9" /></Icon>;
+/** Product mark: a live monitoring ring with a capacity pulse crossing it. */
+export const LogoIcon = (): ReactElement => (
+  <Icon size={20}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.5 12H8l2-4.5 3 9 2-4.5h5.5" />
+    <circle cx="13" cy="16.5" r="1.15" fill="currentColor" stroke="none" />
+  </Icon>
+);
 export const MoonIcon = (): ReactElement => <Icon><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></Icon>;
 export const SunIcon = (): ReactElement => <Icon><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></Icon>;
 export const ArrowUpRightIcon = (): ReactElement => <Icon size={16}><path d="M7 17L17 7M9 7h8v8" /></Icon>;
@@ -47,10 +53,11 @@ export const kpiIcons = {
 export type KpiIconName = keyof typeof kpiIcons;
 export const RefreshIcon = (): ReactElement => <Icon><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Icon>;
 export const SendIcon = (): ReactElement => <Icon><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" /></Icon>;
+/** Data-agent mark: a conversation bubble with an answer spark inside. */
 export const SparkIcon = (): ReactElement => (
   <Icon>
-    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
-    <path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15z" />
+    <path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v8a1.5 1.5 0 0 1-1.5 1.5h-8.5L6.5 19v-3.5H5A1.5 1.5 0 0 1 3.5 14V6A1.5 1.5 0 0 1 5 4.5z" />
+    <path d="M12 6.8l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1 1-2.6z" />
   </Icon>
 );
 /** Collapse the data-agent pane to the right edge. */

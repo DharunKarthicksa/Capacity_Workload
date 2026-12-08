@@ -126,7 +126,14 @@ export function CapacityInsightsApp({ source, subtitle = "", askAgent, onboardin
   const [draft, setDraft] = useState("");
   const [askError, setAskError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [capsKey, setCapsKey] = useState(0);
+  /** Reloads the current view: re-polls in Live, remounts the screen in Sample. Spins the icon for feedback either way. */
+  const doRefresh = () => {
+    setRefreshKey((k) => k + 1);
+    setRefreshing(true);
+    window.setTimeout(() => setRefreshing(false), 600);
+  };
   const [theme, setTheme] = useState<Theme>(readTheme);
   const dark = theme === "dark" || (theme === "auto" && autoIsDark());
   const toggleTheme = () => {
@@ -145,7 +152,9 @@ export function CapacityInsightsApp({ source, subtitle = "", askAgent, onboardin
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  useEffect(() => setTurns([]), [screen, mode]);
+  // Reset the conversation only when the data world changes (Live <-> Sample).
+  // Switching screens (tabs) keeps the history and lets an in-flight question finish.
+  useEffect(() => setTurns([]), [mode]);
 
   const setMode = (m: Mode) => {
     setModeState(m);
@@ -278,7 +287,7 @@ export function CapacityInsightsApp({ source, subtitle = "", askAgent, onboardin
             <button type="button" aria-pressed={live} onClick={() => setMode("live")}>Live</button>
             <button type="button" aria-pressed={!live} onClick={() => setMode("sample")}>Sample</button>
           </div>
-          <button type="button" className="ci-iconbtn" aria-label="Refresh" onClick={() => setRefreshKey((k) => k + 1)}><RefreshIcon /></button>
+          <button type="button" className={`ci-iconbtn${refreshing ? " spin" : ""}`} aria-label="Refresh" title="Refresh" onClick={doRefresh}><RefreshIcon /></button>
         </div>
       </header>
 
@@ -306,7 +315,7 @@ export function CapacityInsightsApp({ source, subtitle = "", askAgent, onboardin
                 onboarding={onboarding} onCapacitiesChanged={() => setCapsKey((k) => k + 1)}
                 onOpen={(next, id) => { if (id) setPicked(id); window.location.hash = `#/${next}`; }} />
             </>
-          ) : <sample.Main />}
+          ) : <sample.Main key={refreshKey} />}
         </main>
 
         {chatOpen ? (
